@@ -34,13 +34,18 @@ module bashi_wb_i2s #(
   logic fifo_pop;
 
   logic [7:0] addr_t;
-  logic [31:0] addr = wb.adr - START_ADDRESS;
-  logic err = wb.adr < START_ADDRESS 
+  logic [31:0] addr;
+  logic err;
+
+  // A declaration initializer runs once at time 0; the decode has to follow wb.adr
+  assign addr = wb.adr - START_ADDRESS;
+  assign err  = wb.adr < START_ADDRESS
     || wb.adr >= (START_ADDRESS + SIZE);
   
   assign addr_t = addr[7:0];
 
-  assign wr_en = wb.cyc & wb.stb & wb.we & ~err;
+  // One strobe per write: cyc/stb stay high through the ack cycle, which would push twice
+  assign wr_en = wb.cyc & wb.stb & wb.we & ~err & ~wb.ack;
   assign wb.dat_miso = rdata;
 
   //---------------------------------------------
@@ -341,8 +346,6 @@ module bashi_i2s_tx #(
           busy <= 1'b1;
           fifo_pop <= 1'b1;
 
-          lrclk <= 1'b0;
-
         end
         else begin
 
@@ -355,11 +358,14 @@ module bashi_i2s_tx #(
 
           bit_cnt <= bit_cnt - 1'b1;
 
+          // LRCLK changes one BCLK before the MSB of the next word (I2S)
           if(bit_cnt == (SAMPLE_WIDTH + 1))
             lrclk <= 1'b1;
 
-          if(bit_cnt == 1)
-            busy <= 1'b0;
+          if(bit_cnt == 1) begin
+            busy  <= 1'b0;
+            lrclk <= 1'b0;
+          end
 
         end
 

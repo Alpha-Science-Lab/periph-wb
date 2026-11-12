@@ -134,7 +134,8 @@ module karnaphuli_wb_spi #(
     logic [7:0] tx_data_in;
 
     assign tx_push = wb.cyc && wb.stb && wb.we && !err && (addr_t == REG_DATA) && !tx_fifo_full && !wb.ack;
-    assign rx_pop  = wb.cyc && wb.stb && !wb.we && !err && (addr_t == REG_DATA) && !rx_fifo_empty && !wb.ack;
+    // Pop in the ack cycle: a pop in the request cycle makes the read return the next entry
+    assign rx_pop  = wb.cyc && wb.stb && !wb.we && !err && (addr_t == REG_DATA) && !rx_fifo_empty && wb.ack;
     assign tx_data_in = wb.dat_mosi[7:0];
 
     always_ff @(posedge clk) begin

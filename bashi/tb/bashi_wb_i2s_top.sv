@@ -207,6 +207,9 @@ module bashi_wb_i2s_top;
         @(posedge i2s_lrclk);
         @(negedge i2s_lrclk);
 
+        // I2S: the left MSB follows one BCLK after LRCLK falls, this edge still carries the right LSB
+        @(posedge i2s_bclk);
+
         for(i = 0; i < FIFO_DEPTH; i++) begin
             capture_one_frame(left_rx, right_rx);
 
