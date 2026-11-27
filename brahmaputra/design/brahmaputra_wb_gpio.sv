@@ -455,12 +455,28 @@ module brahmaputra_wb_gpio #(
     end
 
     //---------------------------------------------
+    // CDC synchronizers for async GPIO inputs
+    //---------------------------------------------
+
+    logic [15:0] gpioa_sync, gpiob_sync, gpioc_sync;
+
+    cdc_sync #(.WIDTH(16)) gpioa_synchronizer (
+        .clk(clk), .rst(rst), .async_in(gpioa), .sync_out(gpioa_sync)
+    );
+    cdc_sync #(.WIDTH(16)) gpiob_synchronizer (
+        .clk(clk), .rst(rst), .async_in(gpiob), .sync_out(gpiob_sync)
+    );
+    cdc_sync #(.WIDTH(16)) gpioc_synchronizer (
+        .clk(clk), .rst(rst), .async_in(gpioc), .sync_out(gpioc_sync)
+    );
+
+    //---------------------------------------------
     // Physical GPIO inputs
     //---------------------------------------------
 
-    assign gpioa_i = gpioa;
-    assign gpiob_i = gpiob;
-    assign gpioc_i = gpioc;
+    assign gpioa_i = gpioa_sync;
+    assign gpiob_i = gpiob_sync;
+    assign gpioc_i = gpioc_sync;
     
     //---------------------------------------------
     // GPIOA output / OE mux

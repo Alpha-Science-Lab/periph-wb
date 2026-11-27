@@ -99,6 +99,12 @@ module karnaphuli_wb_spi #(
     logic        sclk_reg;
     logic        busy;
 
+    // CDC synchronizer for async MISO input
+    logic miso_sync;
+    cdc_sync #(.WIDTH(1)) miso_synchronizer (
+        .clk(clk), .rst(rst), .async_in(spi_miso), .sync_out(miso_sync)
+    );
+
     assign spi_cs_n = cs_n_reg;
     assign spi_sclk = sclk_reg;
     assign spi_mosi = tx_shift[7];
@@ -279,7 +285,7 @@ module karnaphuli_wb_spi #(
                         // CPHA=1 (modes 1,3): This is the SETUP edge -> shift TX
                         if (!ctrl_cpha) begin
                             // Mode 0 or 2: Latch MISO on first edge
-                            rx_shift <= {rx_shift[6:0], spi_miso};
+                            rx_shift <= {rx_shift[6:0], miso_sync};
                         end else begin
                             // Mode 1 or 3: Shift TX on first edge
                             tx_shift <= {tx_shift[6:0], 1'b0};
@@ -304,7 +310,7 @@ module karnaphuli_wb_spi #(
                             tx_shift <= {tx_shift[6:0], 1'b0};
                         end else begin
                             // Mode 1 or 3: Latch MISO on second edge
-                            rx_shift <= {rx_shift[6:0], spi_miso};
+                            rx_shift <= {rx_shift[6:0], miso_sync};
                         end
 
                         if (bit_cnt == 3'd0) begin

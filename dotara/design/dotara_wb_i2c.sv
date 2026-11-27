@@ -291,6 +291,15 @@ module dotara_wb_i2c #(
     logic sda_out;
     logic scl_out;
 
+    // CDC synchronizers for async inputs
+    logic scl_sync, sda_sync;
+    cdc_sync #(.WIDTH(1)) scl_synchronizer (
+        .clk(clk), .rst(rst), .async_in(scl_pad_i), .sync_out(scl_sync)
+    );
+    cdc_sync #(.WIDTH(1)) sda_synchronizer (
+        .clk(clk), .rst(rst), .async_in(sda_pad_i), .sync_out(sda_sync)
+    );
+
     assign scl_pad_o    = 1'b0;
     assign scl_pad_oe = scl_out; // 1 = open-drain High-Z (HIGH), 0 = Drive LOW
 
@@ -429,7 +438,7 @@ module dotara_wb_i2c #(
 
                 STATE_WRITE_E: begin
                     if (clk_en) begin
-                        sr_rxack <= sda_pad_i; // Sample ACK from slave
+                        sr_rxack <= sda_sync; // Sample ACK from slave
                         scl_out  <= 1'b0;      // End of the ACK clock
                         state    <= STATE_DONE;
                     end
@@ -455,7 +464,7 @@ module dotara_wb_i2c #(
 
                 STATE_READ_C: begin
                     if (clk_en) begin
-                        shift_reg[bit_cnt] <= sda_pad_i; // Sample SDA at the end of SCL HIGH
+                        shift_reg[bit_cnt] <= sda_sync; // Sample SDA at the end of SCL HIGH
                         scl_out <= 1'b0; // SCL LOW
                         if (bit_cnt == 4'd0) begin
                             state   <= STATE_READ_D;

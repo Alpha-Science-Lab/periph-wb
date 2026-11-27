@@ -9,6 +9,7 @@ BUILD_DIR = build
 TOP_MODULE = karnaphuli_wb_spi_top
 
 RTL_SRCS = $(COMMON_DIR)/wishbone_interface.sv \
+           $(COMMON_DIR)/cdc_sync.sv \
            $(SRC_DIR)/karnaphuli_wb_spi.sv \
            $(TB_DIR)/$(TOP_MODULE).sv
 
