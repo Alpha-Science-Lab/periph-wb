@@ -74,9 +74,9 @@ module karnaphuli_wb_spi #(
     logic rx_fifo_full;
     logic rx_fifo_empty;
 
-    assign tx_fifo_full  = (tx_count == 5'd16);
+    assign tx_fifo_full  = (tx_count == FIFO_DEPTH);
     assign tx_fifo_empty = (tx_count == 5'd0);
-    assign rx_fifo_full  = (rx_count == 5'd16);
+    assign rx_fifo_full  = (rx_count == FIFO_DEPTH);
     assign rx_fifo_empty = (rx_count == 5'd0);
 
     //---------------------------------------------
@@ -229,6 +229,11 @@ module karnaphuli_wb_spi #(
 
     //---------------------------------------------
     // SPI Master State Machine & SCLK Generator
+    // Implements all 4 SPI modes via CPOL and CPHA
+    //  Mode 0: CPOL=0, CPHA=0 (Latch on clock rise, shift on clock fall)
+    //  Mode 1: CPOL=0, CPHA=1 (Shift on clock rise, latch on clock fall)
+    //  Mode 2: CPOL=1, CPHA=0 (Latch on clock fall, shift on clock rise)
+    //  Mode 3: CPOL=1, CPHA=1 (Shift on clock fall, latch on clock rise)
     //---------------------------------------------
     always_ff @(posedge clk) begin
         if (rst) begin
@@ -268,8 +273,19 @@ module karnaphuli_wb_spi #(
                     if (sclk_cnt >= prescaler_reg) begin
                         sclk_cnt <= 16'd0;
                         sclk_reg <= ~sclk_reg;
-                        rx_shift <= {rx_shift[6:0], spi_miso};
-                        state    <= ST_BIT_TRAIL;
+                        
+                        // On first clock edge of a bit period:
+                        // CPHA=0 (modes 0,2): This is the SAMPLE edge -> latch MISO
+                        // CPHA=1 (modes 1,3): This is the SETUP edge -> shift TX
+                        if (!ctrl_cpha) begin
+                            // Mode 0 or 2: Latch MISO on first edge
+                            rx_shift <= {rx_shift[6:0], spi_miso};
+                        end else begin
+                            // Mode 1 or 3: Shift TX on first edge
+                            tx_shift <= {tx_shift[6:0], 1'b0};
+                        end
+                        
+                        state <= ST_BIT_TRAIL;
                     end else begin
                         sclk_cnt <= sclk_cnt + 16'd1;
                     end
@@ -279,13 +295,23 @@ module karnaphuli_wb_spi #(
                     if (sclk_cnt >= prescaler_reg) begin
                         sclk_cnt <= 16'd0;
                         sclk_reg <= ~sclk_reg;
+                        
+                        // On second clock edge of a bit period:
+                        // CPHA=0 (modes 0,2): This is the SETUP edge -> shift TX
+                        // CPHA=1 (modes 1,3): This is the SAMPLE edge -> latch MISO
+                        if (!ctrl_cpha) begin
+                            // Mode 0 or 2: Shift TX on second edge
+                            tx_shift <= {tx_shift[6:0], 1'b0};
+                        end else begin
+                            // Mode 1 or 3: Latch MISO on second edge
+                            rx_shift <= {rx_shift[6:0], spi_miso};
+                        end
 
                         if (bit_cnt == 3'd0) begin
                             state <= ST_DONE;
                         end else begin
-                            bit_cnt  <= bit_cnt - 3'd1;
-                            tx_shift <= {tx_shift[6:0], 1'b0};
-                            state    <= ST_BIT_LEAD;
+                            bit_cnt <= bit_cnt - 3'd1;
+                            state   <= ST_BIT_LEAD;
                         end
                     end else begin
                         sclk_cnt <= sclk_cnt + 16'd1;
@@ -295,6 +321,11 @@ module karnaphuli_wb_spi #(
                 ST_DONE: begin
                     rx_data_in <= rx_shift;
                     rx_push    <= 1'b1;
+                    
+                    // AUTO_CS: deassert chip select after each byte if enabled
+                    if (ctrl_auto_cs) begin
+                        cs_n_reg <= {NUM_SLAVES{1'b1}};
+                    end
 
                     if (!tx_fifo_empty) begin
                         state <= ST_LOAD;
