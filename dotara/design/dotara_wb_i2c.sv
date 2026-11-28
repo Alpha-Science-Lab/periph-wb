@@ -155,7 +155,10 @@ module dotara_wb_i2c #(
         end
     end
 
-    assign intr = (sr_if || tx_empty || rx_full) && ctr_ien;
+    // TX-FIFO-empty is the idle state of the core, so it must not raise the interrupt:
+    // it would be stuck high from the moment IEN is set. Transfer completion (IF,
+    // cleared with IACK) and a full RX FIFO (cleared by reading it) remain.
+    assign intr = (sr_if || rx_full) && ctr_ien;
 
     // Clock Divider / Prescaler Engine
     logic [15:0] prescaler_cnt;

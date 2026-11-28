@@ -158,6 +158,11 @@ module dotara_wb_i2c_top;
         assert(read_val[7] == 1'b1) 
             else $error("CTR enable mismatch!");
 
+        // Core enabled with IEN set but nothing started: the interrupt must stay low
+        repeat (20) @(posedge clk);
+        assert(interrupt == 1'b0)
+            else $error("[TEST 2] Interrupt asserted while the core is idle!");
+
         // 3. Test TX FIFO Burst Pushing (RXR_TXR = Word 3)
         $display("[TEST 3] Pushing 3 bytes into TX FIFO (0xA0, 0xBE, 0xEF)");
         wb_write(32'h03, 32'hA0); // Byte 1
@@ -216,6 +221,14 @@ module dotara_wb_i2c_top;
         
         assert(read_val[0] == 1'b1)
             else $error("[TEST 7] Interrupt flag should be asserted after STOP!");
+
+        assert(interrupt == 1'b1)
+            else $error("[TEST 7] Interrupt output should follow IF while IEN is set!");
+
+        wb_write(32'h04, 32'h01); // IACK
+        repeat (4) @(posedge clk);
+        assert(interrupt == 1'b0)
+            else $error("[TEST 7] Interrupt output should be cleared by IACK!");
         
         
         $display("\033[0;33mALL DOTARA TESTS PASSED SUCCESSFULLY!\033[0m");
