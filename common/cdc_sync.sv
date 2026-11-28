@@ -25,7 +25,7 @@ module cdc_sync #(
     // (* ASYNC_REG="true" *) can be added for FPGA tools
     // to prevent optimization that defeats the synchronizer
     
-    always_ff @(posedge clk or posedge rst) begin
+    always_ff @(posedge clk) begin
         if (rst) begin
             sync_stage1 <= '0;
             sync_stage2 <= '0;
