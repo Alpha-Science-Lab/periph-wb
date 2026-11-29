@@ -392,7 +392,7 @@ module brahmaputra_wb_gpio_top;
         gpioa_ext    = 16'h0002;
         gpioa_ext_oe = 16'h0002;
 
-        #1;
+        repeat (2) @(posedge clk);
 
         assert (uart_rx === 1'b1)
             else $error("UART RX mux failed");
@@ -433,7 +433,7 @@ module brahmaputra_wb_gpio_top;
         gpioa_ext    = 16'h000C;
         gpioa_ext_oe = 16'h000C;
 
-        #1;
+        repeat (2) @(posedge clk);
 
         assert (i2c_sda_i === 1'b1)
             else $error("I2C SDA input mux failed");
@@ -488,7 +488,7 @@ module brahmaputra_wb_gpio_top;
         gpiob_ext    = 16'h0008;
         gpiob_ext_oe = 16'h0008;
 
-        #1;
+        repeat (2) @(posedge clk);
 
         assert (gpiob[0] === spi1_mosi)
             else $error("SPI MOSI mux failed");
@@ -523,7 +523,7 @@ module brahmaputra_wb_gpio_top;
         gpioc_ext    = 16'h0F00;
         gpioc_ext_oe = 16'h0F00;
 
-        #1;
+        repeat (2) @(posedge clk);
 
         assert (adc_in === 4'b1111)
             else $error("ADC mux failed: expected 1111, got %b", adc_in);

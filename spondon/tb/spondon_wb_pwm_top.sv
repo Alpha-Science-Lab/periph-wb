@@ -132,6 +132,35 @@ module spondon_wb_pwm_top;
     //---------------------------------------------
 
     logic [31:0] rd_data;
+    int errors = 0;
+
+    // One window is exactly two PWM periods: (99 + 1) ticks * (9 + 1) clocks * 2
+    localparam int WINDOW = 2000;
+
+    task automatic check_duty(input int ch, input int percent, input string what);
+        int high = 0;
+        int expected = WINDOW * percent / 100;
+    begin
+        repeat (WINDOW) begin
+            @(posedge clk);
+            high += int'(pwm_out[ch]);
+        end
+        if (high < expected - 10 || high > expected + 10) begin
+            $display("FAIL: %s: ch%0d high %0d of %0d clocks, expected about %0d",
+                what, ch, high, WINDOW, expected);
+            errors++;
+        end
+    end
+    endtask
+
+    task automatic check_value(input [31:0] got, input [31:0] expected, input string what);
+    begin
+        if (got !== expected) begin
+            $display("FAIL: %s: expected %0d, got %0d", what, expected, got);
+            errors++;
+        end
+    end
+    endtask
 
     initial begin
 
@@ -203,12 +232,21 @@ module spondon_wb_pwm_top;
 
         wb_read(PERIOD, rd_data);
         $display("PERIOD = %0d", rd_data);
+        check_value(rd_data, 32'd99, "PERIOD readback");
 
         wb_read(PRESCALER, rd_data);
         $display("PRESCALER = %0d", rd_data);
+        check_value(rd_data, 32'd9, "PRESCALER readback");
 
         wb_read((DUTY_BASE + 2*4) >> 2, rd_data);
         $display("DUTY2 = %0d", rd_data);
+        check_value(rd_data, 32'd75, "DUTY2 readback");
+
+        check_duty(0, 25, "initial duty");
+        check_duty(1, 50, "initial duty");
+        check_duty(2, 75, "initial duty");
+        check_duty(3, 90, "initial duty");
+        check_duty(4, 0,  "channel never enabled");
 
         //-----------------------------------------
         // Dynamic Duty Update
@@ -219,6 +257,7 @@ module spondon_wb_pwm_top;
         wb_write((DUTY_BASE + 0*4) >> 2, 32'd80);
 
         repeat (3000) @(posedge clk);
+        check_duty(0, 80, "duty after on-the-fly change");
 
         //-----------------------------------------
         // Disable CH1
@@ -229,6 +268,8 @@ module spondon_wb_pwm_top;
         wb_write(ENABLE, 32'h0000_000D);
 
         repeat (2000) @(posedge clk);
+        check_duty(1, 0, "disabled channel");
+        check_duty(0, 80, "other channel unaffected by disable");
 
         //-----------------------------------------
         // Invert CH2
@@ -239,6 +280,7 @@ module spondon_wb_pwm_top;
         wb_write(INVERT, 32'h0000_0004);
 
         repeat (3000) @(posedge clk);
+        check_duty(2, 25, "inverted 75% duty");
 
         //-----------------------------------------
         // Produce Error
@@ -259,6 +301,7 @@ module spondon_wb_pwm_top;
         wb_write(CTRL, 32'h0);
 
         repeat (100) @(posedge clk);
+        check_value(32'(pwm_out), 32'd0, "all outputs low when PWM disabled");
 
         //-----------------------------------------
         // Finish
@@ -266,6 +309,10 @@ module spondon_wb_pwm_top;
 
         $display("\033[0;33mPWM SANITY TEST FINISH\033[0m");
 
+        if (errors != 0)
+            $fatal(1, "%0d PWM TEST(S) FAILED", errors);
+
+        $display("ALL SPONDON TESTS PASSED SUCCESSFULLY!");
         $finish;
 
     end
