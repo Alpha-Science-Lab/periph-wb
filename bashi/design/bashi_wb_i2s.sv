@@ -34,13 +34,18 @@ module bashi_wb_i2s #(
   logic fifo_pop;
 
   logic [7:0] addr_t;
-  logic [31:0] addr = wb.adr - START_ADDRESS;
-  logic err = wb.adr < START_ADDRESS 
+  logic [31:0] addr;
+  logic err;
+
+  // A declaration initializer runs once at time 0; the decode has to follow wb.adr
+  assign addr = wb.adr - START_ADDRESS;
+  assign err  = wb.adr < START_ADDRESS
     || wb.adr >= (START_ADDRESS + SIZE);
   
   assign addr_t = addr[7:0];
 
-  assign wr_en = wb.cyc & wb.stb & wb.we & ~err;
+  // One strobe per write: cyc/stb stay high through the ack cycle, which would push twice
+  assign wr_en = wb.cyc & wb.stb & wb.we & ~err & ~wb.ack;
   assign wb.dat_miso = rdata;
 
   //---------------------------------------------
@@ -135,6 +140,8 @@ module bashi_regs #(
   localparam logic [7:0] REG_CTRL      = 8'h0;
   localparam logic [7:0] REG_LEFT_CHN  = 8'h1;
   localparam logic [7:0] REG_RIGHT_CHN = 8'h2;
+  // STATUS: [0] busy, [1] TX overrun (sticky, write 1 to clear),
+  //         [7] TX empty, [8] TX full, [9+] FIFO fill level
   localparam logic [7:0] REG_STATUS    = 8'h3;
 
   localparam int FIFO_PTR_W = (FIFO_DEPTH > 1) ? $clog2(FIFO_DEPTH) : 1;
@@ -149,6 +156,7 @@ module bashi_regs #(
   logic tx_empty;
   logic tx_full;
   logic intr_en;
+  logic tx_ovr;
 
   assign tx_empty = (tx_cnt == 0);
   assign tx_full  = (tx_cnt == (FIFO_PTR_W+1)'(FIFO_DEPTH));
@@ -167,6 +175,7 @@ module bashi_regs #(
       left_sample  <= '0;
       right_sample <= '0;
       left_shadow  <= '0;
+      tx_ovr       <= 1'b0;
       tx_wptr      <= '0;
       tx_rptr      <= '0;
       tx_cnt       <= '0;
@@ -192,6 +201,15 @@ module bashi_regs #(
           REG_RIGHT_CHN: begin
             if(tx_empty)
               right_sample <= wdata[SAMPLE_WIDTH-1:0];
+            // The sample pair is dropped: flag it until software clears it
+            if(tx_full)
+              tx_ovr <= 1'b1;
+          end
+
+          // STATUS[1] is sticky, write 1 to clear
+          REG_STATUS: begin
+            if(wdata[1])
+              tx_ovr <= 1'b0;
           end
 
           default: ;
@@ -244,7 +262,8 @@ module bashi_regs #(
           tx_cnt,
           tx_full,
           tx_empty,
-          6'd0,
+          5'd0,
+          tx_ovr,
           busy
         };
 
@@ -341,8 +360,6 @@ module bashi_i2s_tx #(
           busy <= 1'b1;
           fifo_pop <= 1'b1;
 
-          lrclk <= 1'b0;
-
         end
         else begin
 
@@ -355,11 +372,14 @@ module bashi_i2s_tx #(
 
           bit_cnt <= bit_cnt - 1'b1;
 
+          // LRCLK changes one BCLK before the MSB of the next word (I2S)
           if(bit_cnt == (SAMPLE_WIDTH + 1))
             lrclk <= 1'b1;
 
-          if(bit_cnt == 1)
-            busy <= 1'b0;
+          if(bit_cnt == 1) begin
+            busy  <= 1'b0;
+            lrclk <= 1'b0;
+          end
 
         end
 

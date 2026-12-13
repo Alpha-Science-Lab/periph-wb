@@ -10,6 +10,7 @@ VERILATOR := verilator
 
 RTL = \
 	../common/wishbone_interface.sv \
+	../common/cdc_sync.sv \
 	design/brahmaputra_wb_gpio.sv \
 	tb/brahmaputra_wb_gpio_top.sv
 

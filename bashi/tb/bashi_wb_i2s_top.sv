@@ -193,6 +193,26 @@ module bashi_wb_i2s_top;
             $error("Expected TX full after FIFO fill (status=%h)", status);
         end
 
+        if(status[1] !== 1'b0) begin
+            $error("TX overrun flagged without an overrun (status=%h)", status);
+        end
+
+        // One pair too many: it is dropped and the sticky overrun flag is set
+        wb_write(REG_LEFT_ADDR,  32'h0000_DEAD);
+        wb_write(REG_RIGHT_ADDR, 32'h0000_BEEF);
+        wb_read(REG_STAT_ADDR, status);
+
+        if(status[1] !== 1'b1) begin
+            $error("Expected TX overrun after writing into a full FIFO (status=%h)", status);
+        end
+
+        wb_write(REG_STAT_ADDR, 32'h0000_0002); // write 1 to clear
+        wb_read(REG_STAT_ADDR, status);
+
+        if(status[1] !== 1'b0 || status[8] !== 1'b1) begin
+            $error("TX overrun not cleared, or FIFO disturbed by the clear (status=%h)", status);
+        end
+
         wb_write(REG_CTRL_ADDR, 32'h0000_0041); // intr_en=1, enable=1
 
         if(intr !== 1'b0) begin
@@ -206,6 +226,9 @@ module bashi_wb_i2s_top;
         // Skip startup partial frame; align to a full LRCLK frame boundary
         @(posedge i2s_lrclk);
         @(negedge i2s_lrclk);
+
+        // I2S: the left MSB follows one BCLK after LRCLK falls, this edge still carries the right LSB
+        @(posedge i2s_bclk);
 
         for(i = 0; i < FIFO_DEPTH; i++) begin
             capture_one_frame(left_rx, right_rx);

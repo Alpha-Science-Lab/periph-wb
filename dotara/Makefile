@@ -9,6 +9,7 @@ VERILATOR := verilator
 
 RTL = \
 	../common/wishbone_interface.sv \
+	../common/cdc_sync.sv \
 	design/dotara_wb_i2c.sv \
 	tb/dotara_wb_i2c_top.sv
 
