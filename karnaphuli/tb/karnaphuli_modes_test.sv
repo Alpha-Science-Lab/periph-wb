@@ -17,7 +17,7 @@
 
 `timescale 1ns/1ps
 
-module karnaphuli_wb_spi_modes_test;
+module karnaphuli_modes_test;
 
     logic clk = 0;
     logic rst;
@@ -310,8 +310,8 @@ module karnaphuli_wb_spi_modes_test;
         int bad;
 
         if ($test$plusargs("trace")) begin
-            $dumpfile("karnaphuli_wb_spi_modes_test.vcd");
-            $dumpvars(0, karnaphuli_wb_spi_modes_test);
+            $dumpfile("tb_karnaphuli_modes_test.vcd");
+            $dumpvars(0, karnaphuli_modes_test);
         end
 
         rst = 1;

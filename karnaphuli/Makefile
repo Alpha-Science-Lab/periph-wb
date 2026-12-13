@@ -1,5 +1,5 @@
 VERILATOR = verilator
-VERILATOR_FLAGS = --binary -j 0 -Wall -Wno-fatal --trace
+VERILATOR_FLAGS = --binary -j 0 -Wall -Wno-fatal -Wno-TIMESCALEMOD --trace 
 
 SRC_DIR = design
 TB_DIR  = tb
